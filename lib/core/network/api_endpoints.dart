@@ -3,8 +3,12 @@ class ApiEndpoints {
 
   static const String domain = 'https://ecombackend.ushu.pk';
 
-
   static const String baseUrl = '$domain/api';
+
+  // Google OAuth (Native Google Sign-In - Buyer only)
+  static const String googleLoginBuyer = '$baseUrl/buyer/google-login';
+  static const String googleServerClientId =
+      '1089242191763-g8544tmmljjgbqn04u7fqldvaiflurkk.apps.googleusercontent.com';
 
    // Buyer Authentification
   static const String registerBuyer = '$baseUrl/buyer/register';

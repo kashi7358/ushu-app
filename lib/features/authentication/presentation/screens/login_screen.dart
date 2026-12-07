@@ -6,6 +6,7 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/google_sign_in_button.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_controller.dart';
 
@@ -114,6 +115,13 @@ class LoginScreen extends StatelessWidget {
                     text: 'Login',
                     onPressed: controller.login,
                     isLoading: controller.isLoading.value,
+                  )),
+                  const SizedBox(height: 18),
+                  const AuthOrDivider(),
+                  const SizedBox(height: 18),
+                  Obx(() => GoogleSignInButton(
+                    onPressed: controller.loginWithGoogle,
+                    isLoading: controller.isGoogleLoading.value,
                   )),
                   const SizedBox(height: 24),
                   Row(

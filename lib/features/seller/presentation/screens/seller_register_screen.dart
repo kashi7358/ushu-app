@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../../app/routes/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
@@ -144,6 +145,47 @@ class SellerRegisterScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primaryPurple.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.primaryPurple.withValues(alpha: 0.16),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 18,
+                  color: AppColors.primaryPurple,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Looking to buy products instead?',
+                    style: AppTextStyles.medium.copyWith(
+                      fontSize: 12.5,
+                      color: AppColors.darkText,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => Get.offNamed(AppRoutes.signup),
+                  child: Text(
+                    'Buyer Sign Up',
+                    style: AppTextStyles.bold.copyWith(
+                      fontSize: 12.5,
+                      color: AppColors.primaryPurple,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           _buildSectionHeader(
             title: 'Seller Account Details',
             subtitle: 'Provide your personal and login credentials',

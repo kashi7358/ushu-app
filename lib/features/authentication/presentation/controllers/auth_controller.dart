@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../core/errors/exception_handler.dart';
+import '../../../../core/network/api_endpoints.dart';
+import '../../data/models/auth_user_model.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../domain/usecases/signup_usecase.dart';
 import '../../domain/usecases/verify_email_usecase.dart';
@@ -45,6 +48,7 @@ class AuthController extends GetxController {
   final resetNewPasswordController = TextEditingController();
 
   final RxBool isLoading = false.obs;
+  final RxBool isGoogleLoading = false.obs;
   final RxBool isPasswordVisible = false.obs;
   final RxBool isConfirmPasswordVisible = false.obs;
   final RxBool termsAccepted = false.obs;
@@ -126,6 +130,81 @@ class AuthController extends GetxController {
       CustomPopup.showToast('Login Failed', error.message, isError: true);
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> loginWithGoogle() async {
+    if (isLoading.value || isGoogleLoading.value) return;
+
+    try {
+      isGoogleLoading.value = true;
+
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: ApiEndpoints.googleServerClientId,
+      );
+
+      // Force account picker so all device Google accounts are shown
+      await googleSignIn.signOut();
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        return; // User dismissed the account picker
+      }
+
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        CustomPopup.showToast(
+          'Google Sign-In Failed',
+          'Could not verify Google account. Please check SHA-1 configuration.',
+          isError: true,
+        );
+        return;
+      }
+
+      final response = await ApiClient().dio.post(
+        ApiEndpoints.googleLoginBuyer,
+        data: {'idToken': idToken},
+      );
+
+      final data = response.data;
+      if (data is! Map<String, dynamic> || data['success'] == false) {
+        final msg = (data is Map && data['message'] != null)
+            ? data['message'].toString()
+            : 'Google login failed. Please try again.';
+        CustomPopup.showToast('Google Sign-In Failed', msg, isError: true);
+        return;
+      }
+
+      final parsed = AuthUserModel.fromJson(data);
+      final token = parsed.token;
+      if (token == null || token.isEmpty) {
+        CustomPopup.showToast(
+          'Google Sign-In Failed',
+          'Missing authentication token from server.',
+          isError: true,
+        );
+        return;
+      }
+
+      await SessionManager.saveSession(
+        parsed.id,
+        parsed.email.isNotEmpty ? parsed.email : account.email,
+        parsed.fullName.isNotEmpty
+            ? parsed.fullName
+            : (account.displayName ?? 'USHU User'),
+        token: token,
+      );
+      await SessionManager.fetchUserAddressFromBackend();
+      if (Get.isRegistered<ProfileController>()) {
+        Get.find<ProfileController>().fetchBuyerProfile();
+      }
+      Get.offAllNamed(AppRoutes.mainLayout);
+    } catch (e) {
+      final error = ExceptionHandler.handle(e);
+      CustomPopup.showToast('Google Sign-In Failed', error.message, isError: true);
+    } finally {
+      isGoogleLoading.value = false;
     }
   }
 

@@ -28,8 +28,6 @@ class SellerLoginController extends GetxController {
     final apiClient = ApiClient();
     final remoteDataSource = SellerRemoteDataSourceImpl(apiClient);
     _repository = SellerRepositoryImpl(remoteDataSource);
-
-    SessionManager.setLastScreen(AppRoutes.sellerLogin);
   }
 
   @override
@@ -53,280 +51,295 @@ class SellerLoginController extends GetxController {
         passwordController.text,
       );
 
-      // Check if backend returned explicit failure (e.g. Invalid password, Seller not found)
-      if (response is Map) {
-        final isSuccess = response['success'] == true;
-        final rawMsg = response['message']?.toString() ?? '';
-
-        if (!isSuccess && response['success'] != null) {
-          final msgLower = rawMsg.toLowerCase();
-          // ONLY trigger approval dialog if backend specifically states account approval is pending
-          final isPendingMsg = (msgLower.contains('approv') || msgLower.contains('under review')) &&
-              !msgLower.contains('password') &&
-              !msgLower.contains('found') &&
-              !msgLower.contains('credential') &&
-              !msgLower.contains('email') &&
-              !msgLower.contains('incorrect');
-
-          if (isPendingMsg) {
-            _showPendingApprovalDialog(rawMsg);
-          } else {
-            CustomPopup.showError('Login Failed', rawMsg.isNotEmpty ? rawMsg : 'Invalid email or password');
-          }
-          return;
-        }
-      }
-
-      String? token;
-      String? sellerId;
-      String? name;
-      String? status;
-      bool? isApproved;
-
-      if (response is Map) {
-        if (response['token'] != null) token = response['token'].toString();
-        if (response['sellerId'] != null) sellerId = response['sellerId'].toString();
-        if (response['status'] != null) status = response['status'].toString();
-        if (response['isApproved'] is bool) isApproved = response['isApproved'] as bool;
-        if (response['approved'] is bool) isApproved = response['approved'] as bool;
-
-        final sellerData = response['seller'] ?? response['data'];
-        if (sellerData is Map) {
-          sellerId ??= sellerData['_id']?.toString() ?? sellerData['id']?.toString() ?? sellerData['sellerId']?.toString();
-          token ??= sellerData['token']?.toString();
-          name ??= sellerData['fullName']?.toString() ?? sellerData['DisplayName']?.toString();
-          status ??= sellerData['status']?.toString();
-          if (sellerData['isApproved'] is bool) isApproved = sellerData['isApproved'] as bool;
-          if (sellerData['approved'] is bool) isApproved = sellerData['approved'] as bool;
-        }
-      }
-
-      // If neither token nor sellerId exists, credentials were not accepted
-      if (token == null && sellerId == null) {
-        final errorMsg = response is Map && response['message'] != null
-            ? response['message'].toString()
-            : 'Invalid email or password';
-        CustomPopup.showError('Login Failed', errorMsg);
-        return;
-      }
-
-      // 1. Check if Admin has specifically blocked or pending the account
-      final statusLower = status?.toLowerCase() ?? '';
-      final isPending = (statusLower == 'pending' || statusLower == 'under review' || statusLower == 'in review') ||
-          (isApproved == false && (statusLower.isNotEmpty && statusLower != 'active' && statusLower != 'approved'));
-      final isRejected = statusLower == 'rejected' || statusLower == 'declined';
-
-      if (isPending) {
-        _showPendingApprovalDialog();
-        return;
-      }
-
-      if (isRejected) {
-        CustomPopup.showError(
-          'Application Rejected',
-          'Your seller registration has been rejected by Admin. Please contact support.',
-        );
-        return;
-      }
-
-      // 2. Check if Store is Created
-      bool hasStore = false;
-      String? storeId;
-
-      final userEmail = emailController.text.trim();
-
-      // Check if store ID was previously saved for this specific email or in current session
-      final emailSavedStoreId = await SessionManager.getSavedStoreIdForEmail(userEmail);
-      if (emailSavedStoreId != null && emailSavedStoreId.isNotEmpty) {
-        storeId = emailSavedStoreId;
-        hasStore = true;
-      } else if (SessionManager.sellerStoreId != null && SessionManager.sellerStoreId!.isNotEmpty) {
-        storeId = SessionManager.sellerStoreId;
-        hasStore = true;
-      }
-
-      if (response is Map) {
-        if (response['hasStore'] == true || response['storeCreated'] == true || response['isStoreCreated'] == true) {
-          hasStore = true;
-        }
-        if (response['storeId'] != null && response['storeId'].toString().isNotEmpty) {
-          storeId = response['storeId'].toString();
-          hasStore = true;
-        }
-        if (response['store_id'] != null && response['store_id'].toString().isNotEmpty) {
-          storeId = response['store_id'].toString();
-          hasStore = true;
-        }
-        if (response['store'] != null) {
-          if (response['store'] is Map && (response['store'] as Map).isNotEmpty) {
-            hasStore = true;
-            final storeMap = response['store'] as Map;
-            storeId ??= storeMap['_id']?.toString() ?? storeMap['id']?.toString();
-          } else if (response['store'] is String && response['store'].toString().isNotEmpty && response['store'] != 'null') {
-            storeId ??= response['store'].toString();
-            hasStore = true;
-          }
-        }
-
-        // Also inspect nested seller or data payload
-        final sellerPayload = response['seller'] ?? response['data'];
-        if (sellerPayload is Map) {
-          if (sellerPayload['hasStore'] == true || sellerPayload['storeCreated'] == true || sellerPayload['isStoreCreated'] == true) {
-            hasStore = true;
-          }
-          if (sellerPayload['storeId'] != null && sellerPayload['storeId'].toString().isNotEmpty) {
-            storeId = sellerPayload['storeId'].toString();
-            hasStore = true;
-          }
-          if (sellerPayload['store_id'] != null && sellerPayload['store_id'].toString().isNotEmpty) {
-            storeId = sellerPayload['store_id'].toString();
-            hasStore = true;
-          }
-          if (sellerPayload['store'] != null) {
-            if (sellerPayload['store'] is Map && (sellerPayload['store'] as Map).isNotEmpty) {
-              hasStore = true;
-              final sMap = sellerPayload['store'] as Map;
-              storeId ??= sMap['_id']?.toString() ?? sMap['id']?.toString();
-            } else if (sellerPayload['store'] is String && sellerPayload['store'].toString().isNotEmpty && sellerPayload['store'] != 'null') {
-              storeId ??= sellerPayload['store'].toString();
-              hasStore = true;
-            }
-          }
-        }
-      }
-
-      // Check backend stats API with token explicitly attached
-      try {
-        final statsResponse = await _repository.getDashboardStats(token);
-        if (statsResponse is Map) {
-          final statsMap = statsResponse['stats'] is Map
-              ? statsResponse['stats'] as Map
-              : (statsResponse['data'] is Map ? statsResponse['data'] as Map : statsResponse);
-
-          final sName = statsResponse['storeName']?.toString() ??
-              statsMap['storeName']?.toString() ??
-              statsResponse['store']?['StoreName']?.toString() ??
-              statsResponse['store']?['storeName']?.toString() ??
-              statsMap['store']?['StoreName']?.toString() ??
-              statsMap['store']?['storeName']?.toString();
-
-          final sId = statsResponse['storeId']?.toString() ??
-              statsMap['storeId']?.toString() ??
-              statsResponse['store']?['_id']?.toString() ??
-              statsResponse['store']?['id']?.toString() ??
-              statsMap['store']?['_id']?.toString() ??
-              statsMap['store']?['id']?.toString();
-
-          if ((sName != null && sName.isNotEmpty && sName != 'null') || (sId != null && sId.isNotEmpty)) {
-            hasStore = true;
-            if (sId != null && sId.isNotEmpty) {
-              storeId = sId;
-              await SessionManager.saveStoreIdForEmail(userEmail, sId);
-              await SessionManager.saveSellerStoreId(sId);
-            }
-            if (sName != null && sName.isNotEmpty && sName != 'null') {
-              await SessionManager.saveStoreNameForEmail(userEmail, sName);
-              await SessionManager.saveSellerStoreDetails(storeName: sName);
-            }
-          } else if (statsResponse['success'] == true && (statsResponse['data'] != null || statsResponse['stats'] != null)) {
-            // Stats API succeeded which means seller account is already active with store
-            hasStore = true;
-          }
-        }
-      } catch (_) {
-        // Ignored, check my-store below
-      }
-
-      // Check /store/my-store API directly
-      try {
-        final myStoreResponse = await _repository.getMyStore(token);
-        if (myStoreResponse is Map && myStoreResponse['success'] == true) {
-          final storeData = myStoreResponse['data'];
-          if (storeData is Map && storeData.isNotEmpty) {
-            hasStore = true;
-            final fetchedStoreId = storeData['_id']?.toString() ?? storeData['id']?.toString();
-            final fetchedStoreName = storeData['StoreName']?.toString() ?? storeData['storeName']?.toString();
-            final fetchedLogo = storeData['logo']?.toString();
-
-            if (fetchedStoreId != null && fetchedStoreId.isNotEmpty) {
-              storeId = fetchedStoreId;
-              await SessionManager.saveStoreIdForEmail(userEmail, fetchedStoreId);
-              await SessionManager.saveSellerStoreId(fetchedStoreId);
-            }
-            if (fetchedStoreName != null && fetchedStoreName.isNotEmpty) {
-              await SessionManager.saveStoreNameForEmail(userEmail, fetchedStoreName);
-              await SessionManager.saveSellerStoreDetails(
-                storeName: fetchedStoreName,
-                logoPath: fetchedLogo,
-                fullDetails: Map<String, dynamic>.from(storeData),
-              );
-            }
-          }
-        }
-      } catch (_) {
-        // Store genuinely does not exist yet
-      }
-
-      if (storeId != null && storeId.isNotEmpty) {
-        await SessionManager.saveStoreIdForEmail(userEmail, storeId);
-      }
-
-      // Navigate based on whether store exists
-      if (!hasStore) {
-        // Save session with isLoggedIn: false so user CANNOT bypass to dashboard on restart
-        await SessionManager.saveSellerSession(
-          sellerId: sellerId ?? '',
-          token: token,
-          email: emailController.text.trim(),
-          name: name,
-          status: status ?? 'Approved',
-          storeId: null,
-          isLoggedIn: false,
-        );
-        await SessionManager.setLastScreen(AppRoutes.sellerCreateStore);
-
-        Get.offAllNamed(
-          AppRoutes.sellerCreateStore,
-          arguments: {
-            'sellerId': sellerId ?? '',
-            'email': emailController.text.trim(),
-            'name': name,
-          },
-        );
-      } else {
-        // Store genuinely exists -> save full session and allow dashboard
-        await SessionManager.saveSellerSession(
-          sellerId: sellerId ?? '',
-          token: token,
-          email: emailController.text.trim(),
-          name: name,
-          status: status ?? 'Approved',
-          storeId: storeId,
-          isLoggedIn: true,
-        );
-        await SessionManager.setLastScreen(AppRoutes.sellerDashboard);
-
-        Get.offAllNamed(AppRoutes.sellerDashboard);
-      }
+      await _processSellerAuthResponse(
+        response,
+        userEmail: emailController.text.trim(),
+      );
     } catch (e) {
-      final error = ExceptionHandler.handle(e);
-      final msgLower = error.message.toLowerCase();
-
-      // Detect if the exception is genuinely due to pending admin approval
-      final isPendingMsg = (msgLower.contains('approv') || msgLower.contains('under review')) &&
-          !msgLower.contains('password') &&
-          !msgLower.contains('found') &&
-          !msgLower.contains('credential') &&
-          !msgLower.contains('email') &&
-          !msgLower.contains('incorrect');
-
-      if (isPendingMsg) {
-        _showPendingApprovalDialog(error.message);
-      } else {
-        CustomPopup.showError('Login Failed', error.message);
-      }
+      _handleLoginError(e);
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> _processSellerAuthResponse(
+    dynamic response, {
+    required String userEmail,
+    String? fallbackToken,
+    String? fallbackSellerId,
+    String? fallbackName,
+  }) async {
+    // Check if backend returned explicit failure (e.g. Invalid password, Seller not found)
+    if (response is Map) {
+      final isSuccess = response['success'] == true;
+      final rawMsg = response['message']?.toString() ?? '';
+
+      if (!isSuccess && response['success'] != null) {
+        final msgLower = rawMsg.toLowerCase();
+        // ONLY trigger approval dialog if backend specifically states account approval is pending
+        final isPendingMsg = (msgLower.contains('approv') || msgLower.contains('under review')) &&
+            !msgLower.contains('password') &&
+            !msgLower.contains('found') &&
+            !msgLower.contains('credential') &&
+            !msgLower.contains('email') &&
+            !msgLower.contains('incorrect');
+
+        if (isPendingMsg) {
+          _showPendingApprovalDialog(rawMsg);
+        } else {
+          CustomPopup.showError('Login Failed', rawMsg.isNotEmpty ? rawMsg : 'Invalid email or password');
+        }
+        return;
+      }
+    }
+
+    String? token = fallbackToken;
+    String? sellerId = fallbackSellerId;
+    String? name = fallbackName;
+    String? status;
+    bool? isApproved;
+
+    if (response is Map) {
+      if (response['token'] != null) token = response['token'].toString();
+      if (response['sellerId'] != null) sellerId = response['sellerId'].toString();
+      if (response['status'] != null) status = response['status'].toString();
+      if (response['isApproved'] is bool) isApproved = response['isApproved'] as bool;
+      if (response['approved'] is bool) isApproved = response['approved'] as bool;
+
+      final sellerData = response['seller'] ?? response['data'];
+      if (sellerData is Map) {
+        sellerId ??= sellerData['_id']?.toString() ?? sellerData['id']?.toString() ?? sellerData['sellerId']?.toString();
+        token ??= sellerData['token']?.toString();
+        name ??= sellerData['fullName']?.toString() ?? sellerData['DisplayName']?.toString() ?? sellerData['name']?.toString();
+        status ??= sellerData['status']?.toString();
+        if (sellerData['isApproved'] is bool) isApproved = sellerData['isApproved'] as bool;
+        if (sellerData['approved'] is bool) isApproved = sellerData['approved'] as bool;
+      }
+    }
+
+    // If neither token nor sellerId exists, credentials were not accepted
+    if (token == null && sellerId == null) {
+      final errorMsg = response is Map && response['message'] != null
+          ? response['message'].toString()
+          : 'Invalid email or password';
+      CustomPopup.showError('Login Failed', errorMsg);
+      return;
+    }
+
+    // 1. Check if Admin has specifically blocked or pending the account
+    final statusLower = status?.toLowerCase() ?? '';
+    final isPending = (statusLower == 'pending' || statusLower == 'under review' || statusLower == 'in review') ||
+        (isApproved == false && (statusLower.isNotEmpty && statusLower != 'active' && statusLower != 'approved'));
+    final isRejected = statusLower == 'rejected' || statusLower == 'declined';
+
+    if (isPending) {
+      _showPendingApprovalDialog();
+      return;
+    }
+
+    if (isRejected) {
+      CustomPopup.showError(
+        'Application Rejected',
+        'Your seller registration has been rejected by Admin. Please contact support.',
+      );
+      return;
+    }
+
+    // 2. Check if Store is Created
+    bool hasStore = false;
+    String? storeId;
+
+    // Check if store ID was previously saved for this specific email or in current session
+    final emailSavedStoreId = await SessionManager.getSavedStoreIdForEmail(userEmail);
+    if (emailSavedStoreId != null && emailSavedStoreId.isNotEmpty) {
+      storeId = emailSavedStoreId;
+      hasStore = true;
+    } else if (SessionManager.sellerStoreId != null && SessionManager.sellerStoreId!.isNotEmpty) {
+      storeId = SessionManager.sellerStoreId;
+      hasStore = true;
+    }
+
+    if (response is Map) {
+      if (response['hasStore'] == true || response['storeCreated'] == true || response['isStoreCreated'] == true) {
+        hasStore = true;
+      }
+      if (response['storeId'] != null && response['storeId'].toString().isNotEmpty) {
+        storeId = response['storeId'].toString();
+        hasStore = true;
+      }
+      if (response['store_id'] != null && response['store_id'].toString().isNotEmpty) {
+        storeId = response['store_id'].toString();
+        hasStore = true;
+      }
+      if (response['store'] != null) {
+        if (response['store'] is Map && (response['store'] as Map).isNotEmpty) {
+          hasStore = true;
+          final storeMap = response['store'] as Map;
+          storeId ??= storeMap['_id']?.toString() ?? storeMap['id']?.toString();
+        } else if (response['store'] is String && response['store'].toString().isNotEmpty && response['store'] != 'null') {
+          storeId ??= response['store'].toString();
+          hasStore = true;
+        }
+      }
+
+      // Also inspect nested seller or data payload
+      final sellerPayload = response['seller'] ?? response['data'];
+      if (sellerPayload is Map) {
+        if (sellerPayload['hasStore'] == true || sellerPayload['storeCreated'] == true || sellerPayload['isStoreCreated'] == true) {
+          hasStore = true;
+        }
+        if (sellerPayload['storeId'] != null && sellerPayload['storeId'].toString().isNotEmpty) {
+          storeId = sellerPayload['storeId'].toString();
+          hasStore = true;
+        }
+        if (sellerPayload['store_id'] != null && sellerPayload['store_id'].toString().isNotEmpty) {
+          storeId = sellerPayload['store_id'].toString();
+          hasStore = true;
+        }
+        if (sellerPayload['store'] != null) {
+          if (sellerPayload['store'] is Map && (sellerPayload['store'] as Map).isNotEmpty) {
+            hasStore = true;
+            final sMap = sellerPayload['store'] as Map;
+            storeId ??= sMap['_id']?.toString() ?? sMap['id']?.toString();
+          } else if (sellerPayload['store'] is String && sellerPayload['store'].toString().isNotEmpty && sellerPayload['store'] != 'null') {
+            storeId ??= sellerPayload['store'].toString();
+            hasStore = true;
+          }
+        }
+      }
+    }
+
+    // Check backend stats API with token explicitly attached
+    try {
+      final statsResponse = await _repository.getDashboardStats(token);
+      if (statsResponse is Map) {
+        final statsMap = statsResponse['stats'] is Map
+            ? statsResponse['stats'] as Map
+            : (statsResponse['data'] is Map ? statsResponse['data'] as Map : statsResponse);
+
+        final sName = statsResponse['storeName']?.toString() ??
+            statsMap['storeName']?.toString() ??
+            statsResponse['store']?['StoreName']?.toString() ??
+            statsResponse['store']?['storeName']?.toString() ??
+            statsMap['store']?['StoreName']?.toString() ??
+            statsMap['store']?['storeName']?.toString();
+
+        final sId = statsResponse['storeId']?.toString() ??
+            statsMap['storeId']?.toString() ??
+            statsResponse['store']?['_id']?.toString() ??
+            statsResponse['store']?['id']?.toString() ??
+            statsMap['store']?['_id']?.toString() ??
+            statsMap['store']?['id']?.toString();
+
+        if ((sName != null && sName.isNotEmpty && sName != 'null') || (sId != null && sId.isNotEmpty)) {
+          hasStore = true;
+          if (sId != null && sId.isNotEmpty) {
+            storeId = sId;
+            await SessionManager.saveStoreIdForEmail(userEmail, sId);
+            await SessionManager.saveSellerStoreId(sId);
+          }
+          if (sName != null && sName.isNotEmpty && sName != 'null') {
+            await SessionManager.saveStoreNameForEmail(userEmail, sName);
+            await SessionManager.saveSellerStoreDetails(storeName: sName);
+          }
+        } else if (statsResponse['success'] == true && (statsResponse['data'] != null || statsResponse['stats'] != null)) {
+          // Stats API succeeded which means seller account is already active with store
+          hasStore = true;
+        }
+      }
+    } catch (_) {
+      // Ignored, check my-store below
+    }
+
+    // Check /store/my-store API directly
+    try {
+      final myStoreResponse = await _repository.getMyStore(token);
+      if (myStoreResponse is Map && myStoreResponse['success'] == true) {
+        final storeData = myStoreResponse['data'];
+        if (storeData is Map && storeData.isNotEmpty) {
+          hasStore = true;
+          final fetchedStoreId = storeData['_id']?.toString() ?? storeData['id']?.toString();
+          final fetchedStoreName = storeData['StoreName']?.toString() ?? storeData['storeName']?.toString();
+          final fetchedLogo = storeData['logo']?.toString();
+
+          if (fetchedStoreId != null && fetchedStoreId.isNotEmpty) {
+            storeId = fetchedStoreId;
+            await SessionManager.saveStoreIdForEmail(userEmail, fetchedStoreId);
+            await SessionManager.saveSellerStoreId(fetchedStoreId);
+          }
+          if (fetchedStoreName != null && fetchedStoreName.isNotEmpty) {
+            await SessionManager.saveStoreNameForEmail(userEmail, fetchedStoreName);
+            await SessionManager.saveSellerStoreDetails(
+              storeName: fetchedStoreName,
+              logoPath: fetchedLogo,
+              fullDetails: Map<String, dynamic>.from(storeData),
+            );
+          }
+        }
+      }
+    } catch (_) {
+      // Store genuinely does not exist yet
+    }
+
+    if (storeId != null && storeId.isNotEmpty) {
+      await SessionManager.saveStoreIdForEmail(userEmail, storeId);
+    }
+
+    // Navigate based on whether store exists
+    if (!hasStore) {
+      // Save session with isLoggedIn: false so user CANNOT bypass to dashboard on restart
+      await SessionManager.saveSellerSession(
+        sellerId: sellerId ?? '',
+        token: token,
+        email: userEmail,
+        name: name,
+        status: status ?? 'Approved',
+        storeId: null,
+        isLoggedIn: false,
+      );
+      await SessionManager.setLastScreen(AppRoutes.sellerCreateStore);
+
+      Get.offAllNamed(
+        AppRoutes.sellerCreateStore,
+        arguments: {
+          'sellerId': sellerId ?? '',
+          'email': userEmail,
+          'name': name,
+        },
+      );
+    } else {
+      // Store genuinely exists -> save full session and allow dashboard
+      await SessionManager.saveSellerSession(
+        sellerId: sellerId ?? '',
+        token: token,
+        email: userEmail,
+        name: name,
+        status: status ?? 'Approved',
+        storeId: storeId,
+        isLoggedIn: true,
+      );
+      await SessionManager.setLastScreen(AppRoutes.sellerDashboard);
+
+      Get.offAllNamed(AppRoutes.sellerDashboard);
+    }
+  }
+
+  void _handleLoginError(Object e) {
+    final error = ExceptionHandler.handle(e);
+    final msgLower = error.message.toLowerCase();
+
+    // Detect if the exception is genuinely due to pending admin approval
+    final isPendingMsg = (msgLower.contains('approv') || msgLower.contains('under review')) &&
+        !msgLower.contains('password') &&
+        !msgLower.contains('found') &&
+        !msgLower.contains('credential') &&
+        !msgLower.contains('email') &&
+        !msgLower.contains('incorrect');
+
+    if (isPendingMsg) {
+      _showPendingApprovalDialog(error.message);
+    } else {
+      CustomPopup.showError('Login Failed', error.message);
     }
   }
 

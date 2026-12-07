@@ -41,38 +41,52 @@ class AppRoutes {
     final bool hasStore = SessionManager.sellerStoreId != null &&
         SessionManager.sellerStoreId!.trim().isNotEmpty;
 
-    // 1. If the app was closed while on the Seller Dashboard or any seller sub-screen:
-    if (SessionManager.lastScreen == sellerDashboard ||
-        (SessionManager.lastScreen != null && SessionManager.lastScreen!.startsWith('/seller/'))) {
-      if (SessionManager.isSellerLoggedIn && hasStore) {
+    // 1. Only restore into Seller flow if Seller is actually authenticated or actively creating a store
+    if (SessionManager.isSellerLoggedIn && hasStore) {
+      if (SessionManager.lastScreen == sellerDashboard ||
+          (SessionManager.lastScreen != null &&
+              SessionManager.lastScreen!.startsWith('/seller/') &&
+              SessionManager.lastScreen != sellerLogin &&
+              SessionManager.lastScreen != sellerRegister &&
+              SessionManager.lastScreen != sellerOtp &&
+              SessionManager.lastScreen != sellerForgetPassword)) {
+        return SessionManager.lastScreen!;
+      }
+      if (SessionManager.lastScreen == null || SessionManager.lastScreen!.isEmpty) {
         return sellerDashboard;
       }
-      if (!hasStore && SessionManager.sellerId != null && SessionManager.sellerId!.isNotEmpty) {
-        return sellerCreateStore;
-      }
-      return sellerLogin;
     }
 
-    // 2. If a specific screen was recorded before app termination:
-    // Avoid restoring to screens that require arguments (like product detail, checkout, etc.)
+    if (SessionManager.lastScreen == sellerCreateStore &&
+        !hasStore &&
+        SessionManager.sellerId != null &&
+        SessionManager.sellerId!.isNotEmpty) {
+      return sellerCreateStore;
+    }
+
+    // 2. Never trap the user on auth or argument-dependent screens on app relaunch;
+    //    default to Home (mainLayout) where public APIs load immediately.
     final unsafeInitialRoutes = [
+      login,
+      signup,
+      otp,
+      forgetPassword,
+      sellerLogin,
+      sellerRegister,
+      sellerOtp,
+      sellerForgetPassword,
+      sellerPendingApproval,
       productDetail,
       store,
       writeReview,
       checkout,
       returnRequest,
-      otp,
-      sellerOtp,
     ];
     if (SessionManager.lastScreen != null &&
         SessionManager.lastScreen!.isNotEmpty &&
-        !unsafeInitialRoutes.contains(SessionManager.lastScreen)) {
+        !unsafeInitialRoutes.contains(SessionManager.lastScreen) &&
+        !SessionManager.lastScreen!.startsWith('/seller/')) {
       return SessionManager.lastScreen!;
-    }
-
-    // 3. Fallback: If seller is logged in with valid store, restore to dashboard:
-    if (SessionManager.isSellerLoggedIn && hasStore) {
-      return sellerDashboard;
     }
 
     return mainLayout;

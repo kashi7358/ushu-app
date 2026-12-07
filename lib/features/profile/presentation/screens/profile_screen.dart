@@ -350,7 +350,6 @@ class ProfileScreen extends StatelessWidget {
                           SessionManager.setLastScreen(AppRoutes.sellerDashboard);
                           Get.toNamed(AppRoutes.sellerDashboard);
                         } else {
-                          SessionManager.setLastScreen(AppRoutes.sellerLogin);
                           Get.toNamed(AppRoutes.sellerLogin);
                         }
                       },

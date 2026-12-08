@@ -41,33 +41,6 @@
 - **Local Storage:** [`shared_preferences`](https://pub.dev/packages/shared_preferences) via [`SessionManager`](lib/core/utils/session_manager.dart)
 - **UI & Media:** [`shimmer`](https://pub.dev/packages/shimmer), [`image_picker`](https://pub.dev/packages/image_picker), [`google_fonts`](https://pub.dev/packages/google_fonts), [`flutter_svg`](https://pub.dev/packages/flutter_svg)
 
-### Project Structure (`lib/`)
-```text
-lib/
-├── app/
-│   ├── routes/          # Centralized GetX route definitions & initial route guard
-│   └── theme/           # AppColors, AppTextStyles, and theme configuration
-├── core/
-│   ├── errors/          # Centralized ExceptionHandler & custom error models
-│   ├── network/         # ApiClient (Dio singleton) & ApiEndpoints
-│   ├── utils/           # SessionManager, CustomPopup, validators & helpers
-│   └── widgets/         # Reusable shared UI components
-├── features/
-│   ├── authentication/  # Buyer login, signup, OTP, forgot password
-│   ├── home/            # Homepage, banners, categories, product details
-│   ├── cart/            # Shopping cart management
-│   ├── checkout/        # Address management & order placement
-│   ├── order/           # Buyer order history & cancellation
-│   ├── returns/         # Buyer return requests
-│   ├── review/          # Product reviews & ratings
-│   ├── store/           # Public store view for buyers
-│   ├── wishlist/        # Saved products
-│   ├── profile/         # Buyer profile, Contact Us, Privacy Policy, About Us
-│   └── seller/          # Complete Seller Center (Data, Domain, Presentation)
-└── main.dart            # Application entry point
-```
-
----
 
 ## API Overview
 

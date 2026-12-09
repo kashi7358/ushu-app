@@ -6,6 +6,7 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/auth_role_tabs.dart';
 import '../../../../core/widgets/google_sign_in_button.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_controller.dart';
@@ -20,27 +21,37 @@ class LoginScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Form(
-              key: controller.loginFormKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 10),
-                  // App Logo Clean Header - Prominent & Well-Proportioned
-                  const Center(
-                    child: AppLogo(height: 115),
-                  ),
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: Form(
+                  key: controller.loginFormKey,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      // App Logo Clean Header - Prominent & Well-Proportioned
+                      const Center(
+                        child: AppLogo(height: 44),
+                      ),
                   const SizedBox(height: 20),
-                  Text(
-                    'Welcome Back',
-                    style: AppTextStyles.extraBold.copyWith(
-                      fontSize: 22,
-                      color: AppColors.darkText,
-                      letterSpacing: 0.2,
+                  Text.rich(
+                    TextSpan(
+                      style: AppTextStyles.extraBold.copyWith(
+                        fontSize: 22,
+                        color: AppColors.darkText,
+                        letterSpacing: 0.2,
+                      ),
+                      children: const [
+                        TextSpan(text: 'Welcome '),
+                        TextSpan(
+                          text: 'Back',
+                          style: TextStyle(color: AppColors.primaryPurple),
+                        ),
+                      ],
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -53,19 +64,7 @@ class LoginScreen extends StatelessWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 20),
-
-                  // Buyer / Seller Role Toggle Switcher
-                  _buildRoleToggle(
-                    isBuyer: true,
-                    onRoleChanged: (isBuyerSelected) {
-                      if (!isBuyerSelected) {
-                        Get.offNamed(AppRoutes.sellerLogin);
-                      }
-                    },
-                  ),
-
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 28),
                   AppTextField(
                     controller: controller.loginEmailController,
                     hintText: 'Email address',
@@ -105,7 +104,7 @@ class LoginScreen extends StatelessWidget {
                         'Forgot Password?',
                         style: AppTextStyles.bold.copyWith(
                           fontSize: 13,
-                          color: AppColors.primaryPurple,
+                          color: AppColors.accentOrange,
                         ),
                       ),
                     ),
@@ -123,6 +122,11 @@ class LoginScreen extends StatelessWidget {
                     onPressed: controller.loginWithGoogle,
                     isLoading: controller.isGoogleLoading.value,
                   )),
+                  const SizedBox(height: 14),
+                  AuthRoleSwitchButton(
+                    isBuyer: true,
+                    onPressed: () => Get.offNamed(AppRoutes.sellerLogin),
+                  ),
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -152,107 +156,17 @@ class LoginScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildRoleToggle({required bool isBuyer, required Function(bool) onRoleChanged}) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onRoleChanged(true),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: isBuyer ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: isBuyer
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 18,
-                        color: isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Buyer Login',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: isBuyer ? FontWeight.w700 : FontWeight.w500,
-                          color: isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            Positioned(
+              top: 8,
+              left: 12,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded, color: AppColors.darkText),
+                tooltip: 'Back to Home',
+                onPressed: () => Get.offAllNamed(AppRoutes.mainLayout),
               ),
             ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onRoleChanged(false),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: !isBuyer ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: !isBuyer
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 18,
-                        color: !isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Seller Login',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: !isBuyer ? FontWeight.w700 : FontWeight.w500,
-                          color: !isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

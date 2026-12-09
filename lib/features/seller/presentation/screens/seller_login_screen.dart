@@ -6,6 +6,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/auth_role_tabs.dart';
 import '../controllers/seller_login_controller.dart';
 
 import '../../../../core/utils/session_manager.dart';
@@ -40,7 +41,14 @@ class SellerLoginScreen extends StatelessWidget {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded, color: AppColors.darkText),
+            tooltip: 'Back to Home',
+            onPressed: () {
+              SessionManager.setLastScreen(null);
+              Get.offAllNamed(AppRoutes.mainLayout);
+            },
+          ),
           title: Text(
             'Seller Center',
             style: AppTextStyles.bold.copyWith(color: AppColors.darkText, fontSize: 17),
@@ -58,14 +66,22 @@ class SellerLoginScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Center(
-                    child: AppLogo(height: 115),
+                    child: AppLogo(height: 44),
                   ),
                   const SizedBox(height: 22),
-                  Text(
-                    'Welcome to Seller Center',
-                    style: AppTextStyles.extraBold.copyWith(
-                      fontSize: 23,
-                      color: AppColors.darkText,
+                  Text.rich(
+                    TextSpan(
+                      style: AppTextStyles.extraBold.copyWith(
+                        fontSize: 23,
+                        color: AppColors.darkText,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Welcome to '),
+                        TextSpan(
+                          text: 'Seller Center',
+                          style: TextStyle(color: AppColors.primaryPurple),
+                        ),
+                      ],
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -78,19 +94,7 @@ class SellerLoginScreen extends StatelessWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 20),
-
-                  // Buyer / Seller Role Toggle Switcher
-                  _buildRoleToggle(
-                    isBuyer: false,
-                    onRoleChanged: (isBuyerSelected) {
-                      if (isBuyerSelected) {
-                        Get.offNamed(AppRoutes.login);
-                      }
-                    },
-                  ),
-
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 28),
                   AppTextField(
                     controller: controller.emailController,
                     hintText: 'Seller Email Address',
@@ -130,7 +134,7 @@ class SellerLoginScreen extends StatelessWidget {
                         'Forgot Password?',
                         style: AppTextStyles.bold.copyWith(
                           fontSize: 13,
-                          color: AppColors.primaryPurple,
+                          color: AppColors.accentOrange,
                         ),
                       ),
                     ),
@@ -164,6 +168,11 @@ class SellerLoginScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 20),
+                  AuthRoleSwitchButton(
+                    isBuyer: false,
+                    onPressed: () => Get.offNamed(AppRoutes.login),
+                  ),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -174,105 +183,4 @@ class SellerLoginScreen extends StatelessWidget {
     ),
   );
 }
-
-  Widget _buildRoleToggle({required bool isBuyer, required Function(bool) onRoleChanged}) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onRoleChanged(true),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: isBuyer ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: isBuyer
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 18,
-                        color: isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Buyer Login',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: isBuyer ? FontWeight.w700 : FontWeight.w500,
-                          color: isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onRoleChanged(false),
-              behavior: HitTestBehavior.opaque,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: !isBuyer ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: !isBuyer
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 18,
-                        color: !isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Seller Login',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: !isBuyer ? FontWeight.w700 : FontWeight.w500,
-                          color: !isBuyer ? AppColors.primaryPurple : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
